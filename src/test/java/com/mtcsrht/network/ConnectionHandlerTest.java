@@ -1,0 +1,170 @@
+package com.mtcsrht.network;
+
+import com.mtcsrht.routing.Backend;
+import com.mtcsrht.routing.Router;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ConnectionHandlerTest {
+    private static final Duration TIMEOUT = Duration.ofSeconds(4); // below the handler's 5s handshake timeout
+    private static final int STATUS = 1;
+    private static final int LOGIN = 2;
+
+    private ServerSocket mc1, mc2;
+    private Socket player, client;
+    private Thread handler;
+
+    @BeforeEach
+    void startHandler() throws IOException {
+        mc1 = listen();
+        mc2 = listen();
+        try (var listener = listen()) {
+            player = new Socket(listener.getInetAddress(), listener.getLocalPort());
+            client = listener.accept();
+        }
+        player.setSoTimeout((int) TIMEOUT.toMillis());
+
+        var router = new Router(Map.of(
+                "mc1.localhost", backend("mc1", mc1),
+                "mc2.localhost", backend("mc2", mc2)));
+        handler = Thread.ofVirtual().start(() -> new ConnectionHandler(router).handle(client));
+    }
+
+    @AfterEach
+    void closeSockets() throws IOException {
+        player.close();
+        client.close();
+        mc1.close();
+        mc2.close();
+    }
+
+    @Test
+    void routesLoginByHostnameAndForwardsBothDirections() throws Exception {
+        assertProxiesTo(mc2, mc1, handshake("mc2.localhost", LOGIN));
+    }
+
+    @Test
+    void forwardsStatusPing() throws Exception {
+        assertProxiesTo(mc1, mc2, handshake("mc1.localhost", STATUS));
+    }
+
+    @Test
+    void forwardsOriginalHandshakeBytesWhenHostnameNeedsCleaning() throws Exception {
+        assertProxiesTo(mc1, mc2, handshake("MC1.localhost.\0FML3\0", LOGIN));
+    }
+
+    @Test
+    void forwardsBytesSentTogetherWithHandshake() throws Exception {
+        var bytes = new ByteArrayOutputStream();
+        bytes.write(handshake("mc1.localhost", LOGIN));
+        bytes.write(new byte[]{3, 0, 1, 'x'});
+        assertProxiesTo(mc1, mc2, bytes.toByteArray());
+    }
+
+    @Test
+    void clearsReadTimeoutAfterHandshake() throws Exception {
+        send(handshake("mc1.localhost", LOGIN));
+        try (Socket _ = mc1.accept()) {
+            assertEquals(0, client.getSoTimeout());
+        }
+    }
+
+    @Test
+    void unknownHostnameClosesClientWithoutContactingBackend() throws Exception {
+        send(handshake("unknown.localhost", LOGIN));
+        assertClientClosed();
+        assertNoConnection(mc1);
+        assertNoConnection(mc2);
+    }
+
+    @Test
+    void malformedHandshakeClosesClientWithoutContactingBackend() throws Exception {
+        send(new byte[]{0}); // packet length 0
+        assertClientClosed();
+        assertNoConnection(mc1);
+        assertNoConnection(mc2);
+    }
+
+    @Test
+    void disconnectDuringHandshakeClosesClient() throws Exception {
+        send(new byte[]{10, 0}); // announces 10 bytes, delivers 1
+        player.shutdownOutput();
+        assertClientClosed();
+    }
+
+    @Test
+    void unreachableBackendClosesClient() throws Exception {
+        mc1.close();
+        send(handshake("mc1.localhost", LOGIN));
+        assertClientClosed();
+    }
+
+    private void assertProxiesTo(ServerSocket expected, ServerSocket other, byte[] sent) throws Exception {
+        send(sent);
+        try (Socket server = expected.accept()) {
+            server.setSoTimeout((int) TIMEOUT.toMillis());
+            assertArrayEquals(sent, server.getInputStream().readNBytes(sent.length));
+
+            byte[] reply = {1, 2, 3};
+            server.getOutputStream().write(reply);
+            assertArrayEquals(reply, player.getInputStream().readNBytes(reply.length));
+        }
+        assertClientClosed();
+        assertNoConnection(other);
+    }
+
+    private void assertClientClosed() throws Exception {
+        assertEquals(-1, player.getInputStream().read());
+        assertTrue(handler.join(TIMEOUT), "handle() did not return");
+        assertTrue(client.isClosed());
+    }
+
+    private static void assertNoConnection(ServerSocket server) throws IOException {
+        server.setSoTimeout(50);
+        assertThrows(SocketTimeoutException.class, server::accept);
+    }
+
+    private void send(byte[] bytes) throws IOException {
+        player.getOutputStream().write(bytes);
+    }
+
+    private static ServerSocket listen() throws IOException {
+        var socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        socket.setSoTimeout((int) TIMEOUT.toMillis());
+        return socket;
+    }
+
+    private static Backend backend(String id, ServerSocket server) {
+        return new Backend(id, server.getInetAddress().getHostAddress(), server.getLocalPort());
+    }
+
+    /** Every length used here is below 128, so each VarInt is a single byte. */
+    private static byte[] handshake(String host, int nextState) {
+        byte[] name = host.getBytes(StandardCharsets.UTF_8);
+        var body = new ByteArrayOutputStream();
+        body.write(0); // packet ID
+        body.write(47); // protocol version
+        body.write(name.length);
+        body.writeBytes(name);
+        body.writeBytes(new byte[]{0x63, (byte) 0xDD}); // port 25565
+        body.write(nextState);
+
+        var packet = new ByteArrayOutputStream();
+        packet.write(body.size());
+        packet.writeBytes(body.toByteArray());
+        return packet.toByteArray();
+    }
+}
