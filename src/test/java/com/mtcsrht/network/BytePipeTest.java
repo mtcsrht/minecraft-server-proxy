@@ -14,7 +14,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Runs over real loopback sockets: player <-> [client | BytePipe | backend] <-> server. */
 class BytePipeTest {
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
 
@@ -30,7 +29,7 @@ class BytePipeTest {
             backend = new Socket(listener.getInetAddress(), listener.getLocalPort());
             server = listener.accept();
         }
-        // Reads fail instead of hanging the build when the pipe is broken.
+
         player.setSoTimeout((int) TIMEOUT.toMillis());
         server.setSoTimeout((int) TIMEOUT.toMillis());
 

@@ -15,7 +15,6 @@ public class ConnectionHandler {
             client.setSoTimeout(5000);
             Handshake handshake = HandShakeParser.parse(client.getInputStream());
             if (!handshake.isPing()) {
-                // hostname is client-controlled: strip control chars so it can't forge log lines
                 log.info("{} connecting via {}", client.getInetAddress(),
                         handshake.hostname().replaceAll("\\p{Cntrl}", "?"));
             }
