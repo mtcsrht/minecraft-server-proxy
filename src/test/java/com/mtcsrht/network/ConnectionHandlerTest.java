@@ -2,6 +2,7 @@ package com.mtcsrht.network;
 
 import com.mtcsrht.routing.Backend;
 import com.mtcsrht.routing.Router;
+import com.mtcsrht.runtime.IdleReaper;
 import com.mtcsrht.runtime.ServerLifecycleManager;
 import com.mtcsrht.runtime.ServerRuntime;
 import org.junit.jupiter.api.AfterEach;
@@ -16,7 +17,9 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -28,6 +31,7 @@ class ConnectionHandlerTest {
     private ServerSocket mc1, mc2;
     private Socket player, client;
     private Thread handler;
+    private final List<String> events = new CopyOnWriteArrayList<>();
     private final StubRuntime runtime = new StubRuntime();
 
     @BeforeEach
@@ -43,7 +47,19 @@ class ConnectionHandlerTest {
         var router = new Router(Map.of(
                 "mc1.localhost", backend("mc1", mc1),
                 "mc2.localhost", backend("mc2", mc2)));
-        handler = Thread.ofVirtual().start(() -> new ConnectionHandler(router, new ServerLifecycleManager(runtime)).handle(client));
+        var lifecycle = new ServerLifecycleManager(runtime);
+        var reaper = new IdleReaper(lifecycle, List.of()) {
+            @Override
+            public void playerJoined(Backend backend) {
+                events.add("joined " + backend.serverId());
+            }
+
+            @Override
+            public void playerLeft(Backend backend) {
+                events.add("left " + backend.serverId());
+            }
+        };
+        handler = Thread.ofVirtual().start(() -> new ConnectionHandler(router, lifecycle, reaper).handle(client));
     }
 
     @AfterEach
@@ -119,14 +135,14 @@ class ConnectionHandlerTest {
     void loginStartsStoppedServer() throws Exception {
         runtime.ready = false;
         assertProxiesTo(mc1, mc2, handshake("mc1.localhost", LOGIN));
-        assertEquals(1, runtime.starts);
+        assertEquals(List.of("joined mc1", "start mc1", "left mc1"), events);
     }
 
     @Test
     void statusPingDoesNotStartStoppedServer() throws Exception {
         runtime.ready = false;
         assertProxiesTo(mc1, mc2, handshake("mc1.localhost", STATUS));
-        assertEquals(0, runtime.starts);
+        assertEquals(List.of(), events);
     }
 
     @Test
@@ -136,6 +152,7 @@ class ConnectionHandlerTest {
         send(handshake("mc1.localhost", LOGIN));
         assertClientClosed();
         assertNoConnection(mc1);
+        assertEquals(List.of("joined mc1", "start mc1", "left mc1"), events);
     }
 
     private void assertProxiesTo(ServerSocket expected, ServerSocket other, byte[] sent) throws Exception {
@@ -177,14 +194,13 @@ class ConnectionHandlerTest {
         return new Backend(id, server.getInetAddress().getHostAddress(), server.getLocalPort());
     }
 
-    private static class StubRuntime implements ServerRuntime {
+    private class StubRuntime implements ServerRuntime {
         volatile boolean ready = true;
-        volatile int starts;
         volatile RuntimeException failure;
 
         @Override
         public void start(Backend backend) {
-            starts++;
+            events.add("start " + backend.serverId());
             if (failure != null) throw failure;
             ready = true;
         }

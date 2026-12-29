@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BooleanSupplier;
 
 public class ServerLifecycleManager {
 
@@ -28,7 +29,7 @@ public class ServerLifecycleManager {
         this.runtime = runtime;
     }
 
-    public void stop(Backend backend) {
+    public void stopIf(Backend backend, BooleanSupplier condition) {
         String id = backend.serverId();
         ReentrantLock lock = lockFor(id);
         if (!lock.tryLock()) {
@@ -36,9 +37,14 @@ public class ServerLifecycleManager {
             return;
         }
         try {
+            if (!condition.getAsBoolean() || !runtime.isReady(backend)) {
+                return;
+            }
+            log.info("Stopping {}", id);
             states.put(id, ServerState.STOPPING);
             runtime.stop(backend);
             states.put(id, ServerState.STOPPED);
+            log.info("{} stopped", id);
         } catch (RuntimeException e) {
             states.remove(id);
             throw e;

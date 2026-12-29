@@ -2,6 +2,7 @@ package com.mtcsrht.network;
 
 import com.mtcsrht.routing.Backend;
 import com.mtcsrht.routing.Router;
+import com.mtcsrht.runtime.IdleReaper;
 import com.mtcsrht.runtime.ServerLifecycleManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,10 +21,12 @@ public class ConnectionHandler {
 
     private final Router router;
     private final ServerLifecycleManager lifecycle;
+    private final IdleReaper reaper;
 
-    public ConnectionHandler(Router router, ServerLifecycleManager lifecycle){
+    public ConnectionHandler(Router router, ServerLifecycleManager lifecycle, IdleReaper reaper){
         this.router = router;
         this.lifecycle = lifecycle;
+        this.reaper = reaper;
     }
     public void handle(Socket client) {
         try (client){
@@ -40,18 +43,29 @@ public class ConnectionHandler {
                 return;
             }
             Backend resolvedBackend = resolvedHost.get();
-            Optional<byte[]> held = handshake.isPing()
-                    ? Optional.of(new byte[0])
-                    : holdUntilRunning(client, resolvedBackend);
-            if (held.isEmpty()) {
-                return;
+            if (handshake.isPing()) {
+                client.setSoTimeout(0);
+                forwardToBackend(handshake, new byte[0], client, resolvedBackend);
+            } else {
+                handleLogin(handshake, client, resolvedBackend);
             }
-            client.setSoTimeout(0);
-            forwardToBackend(handshake, held.get(), client, resolvedBackend);
         } catch (IOException e) {
             log.warn("Error reading handshake from client {}: {}", client.getInetAddress(), e.getMessage());
         }
 
+    }
+
+    private void handleLogin(Handshake handshake, Socket client, Backend backend) throws IOException {
+        reaper.playerJoined(backend);
+        try {
+            Optional<byte[]> held = holdUntilRunning(client, backend);
+            if (held.isPresent()) {
+                client.setSoTimeout(0);
+                forwardToBackend(handshake, held.get(), client, backend);
+            }
+        } finally {
+            reaper.playerLeft(backend);
+        }
     }
 
     private Optional<byte[]> holdUntilRunning(Socket client, Backend backend) {
