@@ -53,7 +53,7 @@ public final class HandShakeParser {
         return readVarInt(in, OutputStream.nullOutputStream());
     }
 
-    private static int readVarInt(InputStream in, OutputStream copy) throws IOException {
+    static int readVarInt(InputStream in, OutputStream copy) throws IOException {
         int result = 0;
         for (int shift = 0; shift < 35; shift += 7){
             int b = in.read();

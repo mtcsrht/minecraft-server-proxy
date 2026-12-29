@@ -2,6 +2,8 @@ package com.mtcsrht.network;
 
 import com.mtcsrht.routing.Backend;
 import com.mtcsrht.routing.Router;
+import com.mtcsrht.runtime.ServerLifecycleManager;
+import com.mtcsrht.runtime.ServerRuntime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,7 @@ class ConnectionHandlerTest {
     private ServerSocket mc1, mc2;
     private Socket player, client;
     private Thread handler;
+    private final StubRuntime runtime = new StubRuntime();
 
     @BeforeEach
     void startHandler() throws IOException {
@@ -40,7 +43,7 @@ class ConnectionHandlerTest {
         var router = new Router(Map.of(
                 "mc1.localhost", backend("mc1", mc1),
                 "mc2.localhost", backend("mc2", mc2)));
-        handler = Thread.ofVirtual().start(() -> new ConnectionHandler(router).handle(client));
+        handler = Thread.ofVirtual().start(() -> new ConnectionHandler(router, new ServerLifecycleManager(runtime)).handle(client));
     }
 
     @AfterEach
@@ -112,6 +115,29 @@ class ConnectionHandlerTest {
         assertClientClosed();
     }
 
+    @Test
+    void loginStartsStoppedServer() throws Exception {
+        runtime.ready = false;
+        assertProxiesTo(mc1, mc2, handshake("mc1.localhost", LOGIN));
+        assertEquals(1, runtime.starts);
+    }
+
+    @Test
+    void statusPingDoesNotStartStoppedServer() throws Exception {
+        runtime.ready = false;
+        assertProxiesTo(mc1, mc2, handshake("mc1.localhost", STATUS));
+        assertEquals(0, runtime.starts);
+    }
+
+    @Test
+    void failedStartClosesClientWithoutContactingBackend() throws Exception {
+        runtime.ready = false;
+        runtime.failure = new IllegalStateException("boom");
+        send(handshake("mc1.localhost", LOGIN));
+        assertClientClosed();
+        assertNoConnection(mc1);
+    }
+
     private void assertProxiesTo(ServerSocket expected, ServerSocket other, byte[] sent) throws Exception {
         send(sent);
         try (Socket server = expected.accept()) {
@@ -149,6 +175,28 @@ class ConnectionHandlerTest {
 
     private static Backend backend(String id, ServerSocket server) {
         return new Backend(id, server.getInetAddress().getHostAddress(), server.getLocalPort());
+    }
+
+    private static class StubRuntime implements ServerRuntime {
+        volatile boolean ready = true;
+        volatile int starts;
+        volatile RuntimeException failure;
+
+        @Override
+        public void start(Backend backend) {
+            starts++;
+            if (failure != null) throw failure;
+            ready = true;
+        }
+
+        @Override
+        public void stop(Backend backend) {
+        }
+
+        @Override
+        public boolean isReady(Backend backend) {
+            return ready;
+        }
     }
 
     /** Every length used here is below 128, so each VarInt is a single byte. */
