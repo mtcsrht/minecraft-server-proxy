@@ -22,11 +22,17 @@ public class ConnectionHandler {
     private final Router router;
     private final ServerLifecycleManager lifecycle;
     private final IdleReaper reaper;
+    private final Duration keepAliveInterval;
 
     public ConnectionHandler(Router router, ServerLifecycleManager lifecycle, IdleReaper reaper){
+        this(router, lifecycle, reaper, KEEP_ALIVE_INTERVAL);
+    }
+
+    ConnectionHandler(Router router, ServerLifecycleManager lifecycle, IdleReaper reaper, Duration keepAliveInterval){
         this.router = router;
         this.lifecycle = lifecycle;
         this.reaper = reaper;
+        this.keepAliveInterval = keepAliveInterval;
     }
     public void handle(Socket client) {
         try (client){
@@ -70,7 +76,7 @@ public class ConnectionHandler {
 
     private Optional<byte[]> holdUntilRunning(Socket client, Backend backend) {
         try {
-            return Optional.of(LoginHolder.hold(client, lifecycle.ensureRunning(backend), KEEP_ALIVE_INTERVAL));
+            return Optional.of(LoginHolder.hold(client, lifecycle.ensureRunning(backend), keepAliveInterval));
         } catch (IOException e) {
             log.info("{} left while waiting for {}: {}", client.getInetAddress(), backend.serverId(), e.getMessage());
         } catch (ExecutionException e) {

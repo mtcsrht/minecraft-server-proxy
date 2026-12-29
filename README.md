@@ -75,7 +75,7 @@ If your system doesn't resolve `mc1.localhost`, add it to your hosts file.
 mvn test
 ```
 
-The tests cover handshake handling, routing, login holding, and the start and stop races above. They use local sockets and a stand-in for Docker, so they need neither Docker nor a Minecraft server.
+The tests cover handshake parsing, routing, rate limiting, login holding, and the start and stop races above. They use local sockets and a stand-in for Docker, so they need neither Docker nor a Minecraft server.
 
 ## Limitations
 

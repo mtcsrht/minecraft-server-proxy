@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.FutureTask;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -59,7 +60,7 @@ class ConnectionHandlerTest {
                 events.add("left " + backend.serverId());
             }
         };
-        handler = Thread.ofVirtual().start(() -> new ConnectionHandler(router, lifecycle, reaper).handle(client));
+        handler = Thread.ofVirtual().start(() -> new ConnectionHandler(router, lifecycle, reaper, Duration.ofMillis(100)).handle(client));
     }
 
     @AfterEach
@@ -155,6 +156,36 @@ class ConnectionHandlerTest {
         assertEquals(List.of("joined mc1", "start mc1", "left mc1"), events);
     }
 
+    @Test
+    void slowStartupKeepsPlayerAndReplaysOnlyOriginalLogin() throws Exception {
+        byte[] login = handshake("mc1.localhost", LOGIN);
+        byte[] loginStart = {5, 0, 3, 'b', 'o', 'b'};
+        runtime.ready = false;
+        runtime.readyAfterStart = false;
+        send(login);
+        send(loginStart);
+
+        assertEquals(14, player.getInputStream().readNBytes(14).length);
+        runtime.ready = true;
+        send(new byte[]{3, 2, 0, 0});
+        Thread.ofVirtual().start(new FutureTask<>(() -> {
+            while (player.getInputStream().readNBytes(14).length == 14) {
+                send(new byte[]{3, 2, 0, 0});
+            }
+            return null;
+        }));
+
+        try (Socket server = mc1.accept()) {
+            server.setSoTimeout((int) TIMEOUT.toMillis());
+            var expected = new ByteArrayOutputStream();
+            expected.write(login);
+            expected.write(loginStart);
+            assertArrayEquals(expected.toByteArray(), server.getInputStream().readNBytes(expected.size()));
+            player.shutdownOutput();
+            assertEquals(-1, server.getInputStream().read());
+        }
+    }
+
     private void assertProxiesTo(ServerSocket expected, ServerSocket other, byte[] sent) throws Exception {
         send(sent);
         try (Socket server = expected.accept()) {
@@ -196,13 +227,14 @@ class ConnectionHandlerTest {
 
     private class StubRuntime implements ServerRuntime {
         volatile boolean ready = true;
+        volatile boolean readyAfterStart = true;
         volatile RuntimeException failure;
 
         @Override
         public void start(Backend backend) {
             events.add("start " + backend.serverId());
             if (failure != null) throw failure;
-            ready = true;
+            ready = readyAfterStart;
         }
 
         @Override

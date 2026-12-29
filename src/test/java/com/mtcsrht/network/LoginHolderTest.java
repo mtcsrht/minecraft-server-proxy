@@ -69,9 +69,30 @@ class LoginHolderTest {
         send(LOGIN_START);
         player.shutdownOutput();
 
+        assertFailsWithIOException(held);
+        assertFalse(startup.isDone());
+    }
+
+    @Test
+    void rejectsUnexpectedReply() throws Exception {
+        var held = hold(Duration.ofMillis(50));
+        send(LOGIN_START);
+        send(LOGIN_START);
+
+        assertFailsWithIOException(held);
+    }
+
+    @Test
+    void rejectsOversizedPacket() throws Exception {
+        var held = hold(Duration.ofMillis(50));
+        send(new byte[]{(byte) 0x81, 0x20}); // length 4097
+
+        assertFailsWithIOException(held);
+    }
+
+    private static void assertFailsWithIOException(FutureTask<byte[]> held) {
         var thrown = assertThrows(ExecutionException.class, () -> held.get(4, TimeUnit.SECONDS));
         assertInstanceOf(IOException.class, thrown.getCause());
-        assertFalse(startup.isDone());
     }
 
     private FutureTask<byte[]> hold(Duration interval) {
