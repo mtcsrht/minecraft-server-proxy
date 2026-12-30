@@ -19,8 +19,6 @@ public class ServerLifecycleManager {
     private static final Duration START_TIMEOUT = Duration.ofMinutes(3);
 
     private final ServerRuntime runtime;
-    private final Map<String, ServerState> states = new ConcurrentHashMap<>();
-
     private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
     private final Map<String, CompletableFuture<Void>> startups = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
@@ -37,17 +35,11 @@ public class ServerLifecycleManager {
             return;
         }
         try {
-            if (!condition.getAsBoolean() || !runtime.isReady(backend)) {
-                return;
+            if (condition.getAsBoolean() && runtime.isReady(backend)) {
+                log.info("Stopping {}", id);
+                runtime.stop(backend);
+                log.info("{} stopped", id);
             }
-            log.info("Stopping {}", id);
-            states.put(id, ServerState.STOPPING);
-            runtime.stop(backend);
-            states.put(id, ServerState.STOPPED);
-            log.info("{} stopped", id);
-        } catch (RuntimeException e) {
-            states.remove(id);
-            throw e;
         } finally {
             lock.unlock();
         }
@@ -63,28 +55,23 @@ public class ServerLifecycleManager {
         ReentrantLock lock = lockFor(id);
         lock.lock();
         try {
-            if (!runtime.isReady(backend)) {
-                log.info("Waking up {}", id);
-                long startedAt = System.nanoTime();
-                states.put(id, ServerState.STARTING);
-                runtime.start(backend);
-                long deadline = startedAt + START_TIMEOUT.toNanos();
-                while (!runtime.isReady(backend)) {
-                    if (System.nanoTime() - deadline > 0) {
-                        throw new IllegalStateException(id + " not ready after " + START_TIMEOUT);
-                    }
-                    Thread.sleep(1000);
-                }
-                log.info("{} ready after {}s", id, Duration.ofNanos(System.nanoTime() - startedAt).toSeconds());
+            if (runtime.isReady(backend)) {
+                return;
             }
-            states.put(id, ServerState.RUNNING);
+            log.info("Waking up {}", id);
+            long startedAt = System.nanoTime();
+            runtime.start(backend);
+            long deadline = startedAt + START_TIMEOUT.toNanos();
+            while (!runtime.isReady(backend)) {
+                if (System.nanoTime() - deadline > 0) {
+                    throw new IllegalStateException(id + " not ready after " + START_TIMEOUT);
+                }
+                Thread.sleep(1000);
+            }
+            log.info("{} ready after {}s", id, Duration.ofNanos(System.nanoTime() - startedAt).toSeconds());
         } catch (InterruptedException e) {
-            states.remove(id);
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while starting " + id, e);
-        } catch (RuntimeException e) {
-            states.remove(id);
-            throw e;
         } finally {
             startups.remove(id);
             lock.unlock();
