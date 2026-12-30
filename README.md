@@ -51,7 +51,7 @@ You need JDK 25, Maven, and Docker with Compose.
 git clone https://github.com/mtcsrht/minecraft-server-proxy.git
 cd minecraft-server-proxy
 docker compose up --no-start
-mvn compile exec:java -Dexec.mainClass=com.mtcsrht.Main
+mvn compile exec:java
 ```
 
 `--no-start` creates the containers without running them. The proxy starts them when needed. It is ready when you see:
