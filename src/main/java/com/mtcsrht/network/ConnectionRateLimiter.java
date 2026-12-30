@@ -13,7 +13,9 @@ public class ConnectionRateLimiter {
     private static final double NANOS_PER_TOKEN =
             Duration.ofSeconds(Long.parseLong(Config.get("token.refill"))).toNanos();
 
-    private static final Duration IDLE_TIMEOUT = Duration.ofMinutes(1);
+    // After this long a bucket is full again, so forgetting it changes nothing.
+    private static final double NANOS_TO_FULL = CAPACITY * NANOS_PER_TOKEN;
+    private static final Duration CLEANUP_INTERVAL = Duration.ofMinutes(1);
 
     private final Map<InetAddress, Bucket> buckets = new ConcurrentHashMap<>();
 
@@ -24,9 +26,9 @@ public class ConnectionRateLimiter {
     private void cleanupLoop() {
         try {
             while (!Thread.currentThread().isInterrupted()) {
-                Thread.sleep(IDLE_TIMEOUT);
+                Thread.sleep(CLEANUP_INTERVAL);
                 long now = System.nanoTime();
-                buckets.values().removeIf(b -> now - b.lastRefill >= IDLE_TIMEOUT.toNanos());
+                buckets.values().removeIf(b -> now - b.lastRefill >= NANOS_TO_FULL);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
