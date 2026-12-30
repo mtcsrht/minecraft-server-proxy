@@ -12,21 +12,19 @@ import java.util.concurrent.Executors;
 public class ProxyListener implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(ProxyListener.class);
 
+    private final ServerSocket serverSocket;
     private final ConnectionRateLimiter rateLimiter;
     private final ConnectionHandler handler;
     private final ExecutorService connections = Executors.newVirtualThreadPerTaskExecutor();
-    private final int port;
-    ServerSocket serverSocket;
 
-    public ProxyListener(int port, ConnectionRateLimiter rateLimiter, ConnectionHandler handler) {
-        this.port = port;
+    public ProxyListener(int port, ConnectionRateLimiter rateLimiter, ConnectionHandler handler) throws IOException {
+        this.serverSocket = new ServerSocket(port);
         this.rateLimiter = rateLimiter;
         this.handler = handler;
     }
 
-    public void start() throws IOException {
-        serverSocket = new ServerSocket(port);
-        log.info("Proxy server started on port: {}", this.port);
+    public void start() {
+        log.info("Proxy server started on port: {}", serverSocket.getLocalPort());
         acceptLoop();
     }
 
