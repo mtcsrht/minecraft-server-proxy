@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.mtcsrht</groupId>
-    <artifactId>game-server-proxy</artifactId>
+    <artifactId>minecraft-server-proxy</artifactId>
     <version>1.0-SNAPSHOT</version>
 
     <properties>
