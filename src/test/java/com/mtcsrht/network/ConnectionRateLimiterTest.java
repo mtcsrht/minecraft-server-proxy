@@ -1,6 +1,5 @@
 package com.mtcsrht.network;
 
-import com.mtcsrht.Config;
 import org.junit.jupiter.api.Test;
 
 import java.net.InetAddress;
@@ -9,10 +8,10 @@ import java.time.Duration;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ConnectionRateLimiterTest {
-    private static final int BURST = Integer.parseInt(Config.get("token.amount"));
-    private static final Duration REFILL = Duration.ofSeconds(Long.parseLong(Config.get("token.refill")));
+    private static final int BURST = 3;
+    private static final Duration REFILL = Duration.ofSeconds(1);
 
-    private final ConnectionRateLimiter limiter = new ConnectionRateLimiter();
+    private final ConnectionRateLimiter limiter = new ConnectionRateLimiter(BURST, REFILL);
 
     @Test
     void limitsBurstPerAddressAndRefillsOneConnection() throws Exception {

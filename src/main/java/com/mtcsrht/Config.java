@@ -24,11 +24,11 @@ public final class Config {
         }
     }
 
-    public static String get(String key) {
+    public static int getInt(String key) {
         String value = PROPS.getProperty(key);
         if (value == null) {
             throw new IllegalArgumentException("Missing config key: " + key);
         }
-        return value;
+        return Integer.parseInt(value);
     }
 }

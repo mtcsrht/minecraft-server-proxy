@@ -10,11 +10,10 @@ import com.mtcsrht.runtime.IdleReaper;
 import com.mtcsrht.runtime.ServerLifecycleManager;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Map;
 
 public class Main {
-
-    static final int PROXY_PORT = Integer.parseInt(Config.get("proxy.port"));
 
     static void main() throws IOException {
         Map<String, Backend> routes = Map.of(
@@ -22,14 +21,16 @@ public class Main {
                 "mc2.localhost", new Backend("mc2", "localhost", 25567)
         );
 
-        ConnectionRateLimiter rateLimiter = new ConnectionRateLimiter();
+        ConnectionRateLimiter rateLimiter = new ConnectionRateLimiter(
+                Config.getInt("rate-limit.burst"),
+                Duration.ofSeconds(Config.getInt("rate-limit.refill-seconds")));
 
         try (DockerServerRuntime runtime = new DockerServerRuntime()) {
             ServerLifecycleManager lifecycle = new ServerLifecycleManager(runtime);
             IdleReaper reaper = new IdleReaper(lifecycle, routes.values());
             ConnectionHandler connectionHandler = new ConnectionHandler(new Router(routes), lifecycle, reaper);
 
-            try (ProxyListener proxy = new ProxyListener(PROXY_PORT, rateLimiter, connectionHandler)) {
+            try (ProxyListener proxy = new ProxyListener(Config.getInt("proxy.port"), rateLimiter, connectionHandler)) {
                 reaper.start();
                 proxy.start();
             }
