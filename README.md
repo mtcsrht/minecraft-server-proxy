@@ -81,4 +81,7 @@ The tests cover handshake parsing, routing, rate limiting, login holding, and th
 
 - Servers see the proxy's IP address instead of the player's, so IP bans don't work as usual.
 - Stopped servers look offline in the server list, although joining them works.
+- Anyone who knows a hostname can wake its server, even if the server's whitelist would reject them.
+- Stopping the proxy leaves running servers up. The next run stops them once they have been empty for 5 minutes.
+- A server that never becomes healthy isn't stopped automatically.
 - Routes are defined in [`Main.java`](src/main/java/com/mtcsrht/Main.java). Reading them from Docker labels is a possible next step.
