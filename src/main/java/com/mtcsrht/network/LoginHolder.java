@@ -36,6 +36,7 @@ final class LoginHolder {
                 }
                 client.getOutputStream().write(KEEP_ALIVE);
                 byte[] reply = readPacket(in);
+                // reply[0] is the length: one byte, because clients answer an unknown channel with an empty reply
                 if (reply[1] != LOGIN_PLUGIN_RESPONSE) {
                     throw new IOException("Unexpected packet while holding login");
                 }
