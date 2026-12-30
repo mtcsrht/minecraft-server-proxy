@@ -81,5 +81,4 @@ The tests cover handshake parsing, routing, rate limiting, login holding, and th
 
 - Servers see the proxy's IP address instead of the player's, so IP bans don't work as usual.
 - Stopped servers look offline in the server list, although joining them works.
-- Players who connect directly to a server's port, bypassing the proxy, aren't counted.
 - Routes are defined in [`Main.java`](src/main/java/com/mtcsrht/Main.java). Reading them from Docker labels is a possible next step.

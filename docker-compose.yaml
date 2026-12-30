@@ -3,7 +3,7 @@ services:
       image: itzg/minecraft-server:java25
       container_name: mc
       ports:
-        - "25566:25565"
+        - "127.0.0.1:25566:25565"
       volumes:
         - mc-data:/data
       environment:
@@ -24,7 +24,7 @@ services:
       image: itzg/minecraft-server:java25
       container_name: mc2
       ports:
-        - "25567:25565"
+        - "127.0.0.1:25567:25565"
       volumes:
         - mc2-data:/data
       environment:
@@ -45,4 +45,3 @@ services:
 volumes:
   mc-data:
   mc2-data:
-
