@@ -10,13 +10,13 @@ public class Router {
     private final Map<String, Backend> backendRoutes;
 
     public Router(Map<String, Backend> routes) {
-            backendRoutes = routes.entrySet().stream()
-                    .collect(Collectors.toUnmodifiableMap(
-                            entry -> normalize(entry.getKey()),
-                            Map.Entry::getValue));
-
+        backendRoutes = routes.entrySet().stream()
+                .collect(Collectors.toUnmodifiableMap(
+                        entry -> normalize(entry.getKey()),
+                        Map.Entry::getValue));
     }
-    public Optional<Backend> route(String hostname){
+
+    public Optional<Backend> route(String hostname) {
         return Optional.ofNullable(backendRoutes.get(normalize(hostname)));
     }
 
@@ -25,5 +25,4 @@ public class Router {
                 .replaceFirst("\\.$", "")
                 .toLowerCase(Locale.ROOT);
     }
-
 }

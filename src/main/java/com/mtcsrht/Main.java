@@ -15,9 +15,8 @@ import java.util.Map;
 public class Main {
 
     static final int PROXY_PORT = Integer.parseInt(Config.get("proxy.port"));
+
     static void main() {
-
-
         Map<String, Backend> routes = Map.of(
                 "mc1.localhost", new Backend("mc", "localhost", 25566),
                 "mc2.localhost", new Backend("mc2", "localhost", 25567)
@@ -37,6 +36,5 @@ public class Main {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
-
     }
 }

@@ -1,6 +1,11 @@
 package com.mtcsrht.network;
 
-import java.io.*;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
@@ -8,7 +13,7 @@ public final class HandShakeParser {
 
     private static final int MAX_PACKET_LENGTH = 1024;
 
-    public static Handshake parse(InputStream in) throws IOException{
+    public static Handshake parse(InputStream in) throws IOException {
         var raw = new ByteArrayOutputStream();
 
         int length = readVarInt(in, raw);
@@ -18,7 +23,7 @@ public final class HandShakeParser {
         }
 
         byte[] packet = in.readNBytes(length);
-        if (packet.length < length){
+        if (packet.length < length) {
             throw new EOFException("Player disconnected during handshake");
         }
         raw.write(packet);
@@ -55,9 +60,9 @@ public final class HandShakeParser {
 
     static int readVarInt(InputStream in, OutputStream copy) throws IOException {
         int result = 0;
-        for (int shift = 0; shift < 35; shift += 7){
+        for (int shift = 0; shift < 35; shift += 7) {
             int b = in.read();
-            if (b == -1){
+            if (b == -1) {
                 throw new EOFException("Stream ended inside a VarInt");
             }
             copy.write(b);
@@ -68,6 +73,7 @@ public final class HandShakeParser {
         }
         throw new IOException("VarInt is longer than 5 bytes");
     }
+
     private static String cleanHostname(String host) {
         int zero = host.indexOf('\0');
         if (zero >= 0) {
@@ -78,6 +84,4 @@ public final class HandShakeParser {
         }
         return host.toLowerCase(Locale.ROOT);
     }
-
 }
-

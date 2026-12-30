@@ -8,8 +8,8 @@ import java.util.Properties;
 public final class Config {
     private static final Properties PROPS = load();
 
-
-    private Config(){}
+    private Config() {
+    }
 
     private static Properties load() {
         try (InputStream in = Config.class.getResourceAsStream("/config.properties")) {
@@ -31,5 +31,4 @@ public final class Config {
         }
         return value;
     }
-
 }

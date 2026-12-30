@@ -3,7 +3,7 @@ package com.mtcsrht.network;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.*;
+import java.io.IOException;
 import java.net.Socket;
 
 public final class BytePipe {
@@ -28,7 +28,6 @@ public final class BytePipe {
             var fromInputStream = from.getInputStream();
             var toOutputStream = to.getOutputStream();
             fromInputStream.transferTo(toOutputStream);
-
         } catch (IOException e) {
             log.debug("Pipe failed: {} -> {}: {}", from.getInetAddress(), to.getInetAddress(), e.getMessage());
         }

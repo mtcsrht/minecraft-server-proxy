@@ -9,7 +9,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class ConnectionRateLimiter {
 
-
     private static final int CAPACITY = Integer.parseInt(Config.get("token.amount"));
     private static final double NANOS_PER_TOKEN =
             Duration.ofSeconds(Long.parseLong(Config.get("token.refill"))).toNanos();
@@ -45,7 +44,7 @@ public class ConnectionRateLimiter {
 
         boolean tryConsume() {
             long now = System.nanoTime();
-            tokens = Math.min (CAPACITY, tokens + (now-lastRefill) / NANOS_PER_TOKEN);
+            tokens = Math.min(CAPACITY, tokens + (now - lastRefill) / NANOS_PER_TOKEN);
             lastRefill = now;
 
             if (tokens < 1) return false;

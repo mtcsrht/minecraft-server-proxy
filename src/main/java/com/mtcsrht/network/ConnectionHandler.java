@@ -24,27 +24,27 @@ public class ConnectionHandler {
     private final IdleReaper reaper;
     private final Duration keepAliveInterval;
 
-    public ConnectionHandler(Router router, ServerLifecycleManager lifecycle, IdleReaper reaper){
+    public ConnectionHandler(Router router, ServerLifecycleManager lifecycle, IdleReaper reaper) {
         this(router, lifecycle, reaper, KEEP_ALIVE_INTERVAL);
     }
 
-    ConnectionHandler(Router router, ServerLifecycleManager lifecycle, IdleReaper reaper, Duration keepAliveInterval){
+    ConnectionHandler(Router router, ServerLifecycleManager lifecycle, IdleReaper reaper, Duration keepAliveInterval) {
         this.router = router;
         this.lifecycle = lifecycle;
         this.reaper = reaper;
         this.keepAliveInterval = keepAliveInterval;
     }
+
     public void handle(Socket client) {
-        try (client){
+        try (client) {
             client.setSoTimeout(5000);
             Handshake handshake = HandShakeParser.parse(client.getInputStream());
             String safeHostname = handshake.hostname().replaceAll("\\p{Cntrl}", "?");
             if (!handshake.isPing()) {
-                log.info("{} connecting via {}", client.getInetAddress(),
-                       safeHostname);
+                log.info("{} connecting via {}", client.getInetAddress(), safeHostname);
             }
             var resolvedHost = router.route(handshake.hostname());
-            if (resolvedHost.isEmpty()){
+            if (resolvedHost.isEmpty()) {
                 log.debug("Unknown hostname {} from {}", safeHostname, client.getInetAddress());
                 return;
             }
@@ -58,7 +58,6 @@ public class ConnectionHandler {
         } catch (IOException e) {
             log.warn("Error reading handshake from client {}: {}", client.getInetAddress(), e.getMessage());
         }
-
     }
 
     private void handleLogin(Handshake handshake, Socket client, Backend backend) throws IOException {
@@ -87,8 +86,8 @@ public class ConnectionHandler {
         return Optional.empty();
     }
 
-    private void forwardToBackend(Handshake handshake, byte[] held, Socket client, Backend backend){
-        try (Socket socket = new Socket()){
+    private void forwardToBackend(Handshake handshake, byte[] held, Socket client, Backend backend) {
+        try (Socket socket = new Socket()) {
             socket.connect(new InetSocketAddress(backend.host(), backend.port()), 3000);
             socket.setTcpNoDelay(true);
             client.setTcpNoDelay(true);
