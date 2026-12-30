@@ -9,7 +9,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
-public final class HandShakeParser {
+public final class HandshakeParser {
 
     private static final int MAX_PACKET_LENGTH = 1024;
 

@@ -38,7 +38,7 @@ public class ConnectionHandler {
     public void handle(Socket client) {
         try (client) {
             client.setSoTimeout(5000);
-            Handshake handshake = HandShakeParser.parse(client.getInputStream());
+            Handshake handshake = HandshakeParser.parse(client.getInputStream());
             String safeHostname = handshake.hostname().replaceAll("\\p{Cntrl}", "?");
             if (!handshake.isPing()) {
                 log.info("{} connecting via {}", client.getInetAddress(), safeHostname);

@@ -14,7 +14,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class HandShakeParserTest {
+class HandshakeParserTest {
 
     @Test
     void readsHostnameStateAndOriginalBytes() throws IOException {
@@ -34,7 +34,7 @@ class HandShakeParserTest {
         bytes.write(new byte[]{1, 2, 3});
         var in = new ByteArrayInputStream(bytes.toByteArray());
 
-        HandShakeParser.parse(in);
+        HandshakeParser.parse(in);
 
         assertArrayEquals(new byte[]{1, 2, 3}, in.readAllBytes());
     }
@@ -89,7 +89,7 @@ class HandShakeParserTest {
     }
 
     private static Handshake parse(byte[] bytes) throws IOException {
-        return HandShakeParser.parse(new ByteArrayInputStream(bytes));
+        return HandshakeParser.parse(new ByteArrayInputStream(bytes));
     }
 
     private static byte[] body(int packetId, String host, int nextState) {

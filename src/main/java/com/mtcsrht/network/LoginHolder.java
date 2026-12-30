@@ -45,7 +45,7 @@ final class LoginHolder {
 
     private static byte[] readPacket(InputStream in) throws IOException {
         var raw = new ByteArrayOutputStream();
-        int length = HandShakeParser.readVarInt(in, raw);
+        int length = HandshakeParser.readVarInt(in, raw);
         if (length < 1 || length > MAX_PACKET_LENGTH) {
             throw new IOException("Bad packet length: " + length);
         }
