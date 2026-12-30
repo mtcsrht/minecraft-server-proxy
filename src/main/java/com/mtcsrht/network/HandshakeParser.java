@@ -7,7 +7,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 
 public final class HandshakeParser {
 
@@ -51,7 +50,7 @@ public final class HandshakeParser {
             throw new IOException("Bad next state: " + nextState);
         }
 
-        return new Handshake(cleanHostname(host), nextState, raw.toByteArray());
+        return new Handshake(host, nextState, raw.toByteArray());
     }
 
     static int readVarInt(InputStream in) throws IOException {
@@ -72,16 +71,5 @@ public final class HandshakeParser {
             }
         }
         throw new IOException("VarInt is longer than 5 bytes");
-    }
-
-    private static String cleanHostname(String host) {
-        int zero = host.indexOf('\0');
-        if (zero >= 0) {
-            host = host.substring(0, zero);
-        }
-        if (host.endsWith(".")) {
-            host = host.substring(0, host.length() - 1);
-        }
-        return host.toLowerCase(Locale.ROOT);
     }
 }

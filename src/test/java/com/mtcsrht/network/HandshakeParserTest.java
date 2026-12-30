@@ -22,7 +22,7 @@ class HandshakeParserTest {
 
         Handshake handshake = parse(bytes);
 
-        assertEquals("mc1.localhost", handshake.hostname());
+        assertEquals("MC1.localhost.", handshake.hostname());
         assertEquals(2, handshake.nextState());
         assertArrayEquals(bytes, handshake.rawBytes());
     }
